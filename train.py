@@ -22,7 +22,6 @@ mlflow.set_experiment(EXPERIMENT_NAME)
 
 df = pd.read_csv("data/titanic.csv")
 
-# sex to numbers, model cant use text
 df["Sex"] = df["Sex"].map({"male": 0, "female": 1})
 
 X = df[FEATURES]
@@ -30,7 +29,6 @@ y = df["Survived"]
 
 X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=SEED, stratify=y)
 
-# 177 ages are missing, fill with median from train part
 age_median = X_train["Age"].median()
 X_train = X_train.fillna({"Age": age_median})
 X_test = X_test.fillna({"Age": age_median})
@@ -103,5 +101,5 @@ client.update_model_version(MODEL_NAME, result.version, description=f"{best_name
 client.set_registered_model_alias(MODEL_NAME, "production", result.version)
 print("alias production -> version", result.version)
 
-# save best model locally, api uses it if mlflow is off
+# save best model locally
 joblib.dump(best_model, "model.joblib")
