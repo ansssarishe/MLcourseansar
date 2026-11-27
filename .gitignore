@@ -1,3 +1,6 @@
+venv
 .venv
 __pycache__
-.dockerignore
+mlflow_data
+mlruns
+.DS_Store
