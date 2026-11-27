@@ -5,9 +5,9 @@ import streamlit as st
 
 API_URL = os.getenv("API_URL", "http://127.0.0.1:8000")
 
-st.set_page_config(page_title="Bank deposit prediction")
-st.title("Will the client subscribe to a term deposit?")
-st.write("Fill in the client info and press Predict. The prediction comes from the FastAPI backend "
+st.set_page_config(page_title="Titanic survival")
+st.title("Would you survive the Titanic?")
+st.write("Enter passenger info and press Predict. The prediction comes from the FastAPI backend, "
          "which uses the model registered in MLflow.")
 
 with st.sidebar:
@@ -30,50 +30,30 @@ with st.sidebar:
             st.error("Could not reload")
 
 col1, col2 = st.columns(2)
-
 with col1:
-    st.subheader("Personal")
-    age = st.number_input("Age", 18, 95, 35)
-    job = st.selectbox("Job", ["admin.", "blue-collar", "entrepreneur", "housemaid", "management", "retired",
-                               "self-employed", "services", "student", "technician", "unemployed", "unknown"])
-    marital = st.selectbox("Marital status", ["married", "single", "divorced"])
-    education = st.selectbox("Education", ["primary", "secondary", "tertiary", "unknown"])
-
+    pclass = st.selectbox("Ticket class", [1, 2, 3], index=2)
+    sex = st.radio("Sex", ["male", "female"], horizontal=True)
+    age = st.slider("Age", 0, 80, 30)
 with col2:
-    st.subheader("Bank")
-    balance = st.number_input("Balance (euro)", -10000, 100000, 1000)
-    default = st.selectbox("Has credit in default?", ["no", "yes"])
-    housing = st.selectbox("Has housing loan?", ["no", "yes"])
-    loan = st.selectbox("Has personal loan?", ["no", "yes"])
-
-st.subheader("Campaign")
-col3, col4 = st.columns(2)
-with col3:
-    campaign = st.number_input("Contacts during this campaign", 1, 60, 1)
-    pdays = st.number_input("Days since last contact (-1 = never contacted)", -1, 900, -1)
-with col4:
-    previous = st.number_input("Contacts before this campaign", 0, 300, 0)
-    poutcome = st.selectbox("Outcome of previous campaign", ["unknown", "failure", "other", "success"])
+    sibsp = st.number_input("Siblings / spouses aboard", 0, 8, 0)
+    parch = st.number_input("Parents / children aboard", 0, 6, 0)
+    fare = st.number_input("Ticket price", 0.0, 520.0, 15.0)
 
 if st.button("Predict", type="primary"):
-    data = {
-        "age": age, "job": job, "marital": marital, "education": education,
-        "default": default, "balance": balance, "housing": housing, "loan": loan,
-        "campaign": campaign, "pdays": pdays, "previous": previous, "poutcome": poutcome,
-    }
+    data = {"pclass": pclass, "sex": sex, "age": age, "sibsp": sibsp, "parch": parch, "fare": fare}
     try:
         r = requests.post(f"{API_URL}/predict", json=data, timeout=5)
         res = r.json()
-        prob = res["probability_yes"]
-        if res["prediction"] == "yes":
-            st.success(f"Client will probably subscribe (probability {prob:.0%})")
+        prob = res["survival_probability"]
+        if res["prediction"] == "survived":
+            st.success(f"Survived (probability {prob:.0%})")
         else:
-            st.warning(f"Client will probably NOT subscribe (probability of yes {prob:.0%})")
+            st.error(f"Did not survive (survival probability {prob:.0%})")
         st.progress(prob)
 
         if "history" not in st.session_state:
             st.session_state.history = []
-        st.session_state.history.append({**data, "prediction": res["prediction"], "prob_yes": prob})
+        st.session_state.history.append({**data, "prediction": res["prediction"], "probability": prob})
     except requests.exceptions.RequestException as e:
         st.error(f"Request failed: {e}")
 

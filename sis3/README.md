@@ -1,5 +1,5 @@
 # SIS 3
-This is continuation of Practical Task 6 (model + FastAPI + Docker). In task 6 I used iris, but for this SIS I have chosen the `Bank Marketing` dataset from SIS 2, because it is more interesting and I already know it. The model predicts if a client will subscribe to a term deposit (`yes` or `no`).
+This is continuation of Practical Task 6 (model + FastAPI + Docker). In task 6 I used iris, but for this SIS I have chosen the `Titanic` dataset. It is a classic classification dataset, the model predicts if a passenger survived or not.
 
 New things compared to task 6:
 - MLflow for experiment tracking and model registry
@@ -16,35 +16,37 @@ Files:
 - `train.py` - preprocessing, training, logging to mlflow, registering the model
 - `main.py` - FastAPI app
 - `app.py` - Streamlit app
-- `columns.json` - column names after one hot encoding, the API needs them to build the same table
 - `model.joblib` - saved best model
+- `data/titanic.csv` - dataset (891 passengers)
 - `Dockerfile`, `Dockerfile.streamlit`, `docker-compose.yml` - for docker
 
 ---
-## Preprocessing
-I removed `duration`, because it is only known after the call ends, so using it for prediction is not fair. I also removed `day`, `month` and `contact` so the form in the app is not too long. Target `y` is mapped to 0 and 1, and categories are one hot encoded with `get_dummies(drop_first=True)`, same as in SIS 2. Only about 12% of clients said `yes`, so i used `class_weight="balanced"`.
+## Dataset and preprocessing
+The dataset has 891 passengers, 342 of them survived (about 38%). I use only 6 features: `Pclass`, `Sex`, `Age`, `SibSp`, `Parch`, `Fare`. Columns like `Name`, `Ticket` and `Cabin` are dropped, they are text and Cabin is mostly empty anyway.
+
+`Sex` is changed to numbers (male = 0, female = 1). `Age` has 177 missing values, I fill them with the median age. The median is taken from the train part only, so test data is not used for it.
 
 ---
 ## MLflow
-`train.py` creates the experiment `bank-marketing-rf` and trains Random Forest with 4 different hyperparameter sets. Every set is a separate run, so they can be compared in the MLflow UI.
+`train.py` creates the experiment `titanic-rf` and trains Random Forest with 4 different hyperparameter sets. Every set is a separate run, so they can be compared in the MLflow UI.
 
 For each run it logs:
-- params: n_estimators, max_depth, min_samples_leaf, class_weight, test_size, random_state
-- metrics: accuracy, f1, precision, recall, roc_auc
-- artifacts: model.joblib, columns.json, confusion matrix picture and the model in mlflow format
+- params: n_estimators, max_depth, random_state, features
+- metrics: accuracy, f1, precision, recall
+- artifacts: model.joblib, confusion matrix picture and the model in mlflow format
 
-After that, the run with the best F1 is registered in the Model Registry as `bank-subscription-model`. Every time train.py runs, a new version is created (1, 2, 3...). The newest one gets the alias `production`, and the API loads the model by this alias.
+After that, the run with the best F1 is registered in the Model Registry as `titanic-survival-model`. Every time train.py runs, a new version is created (1, 2, 3...). The newest one gets the alias `production`, and the API loads the model by this alias.
 
 My results:
 
-| run | accuracy | f1 | recall | roc_auc |
-|---|---|---|---|---|
-| rf_50_depth5_leaf1 | 0.803 | 0.381 | 0.518 | 0.743 |
-| rf_100_depth10_leaf5 | 0.789 | 0.377 | 0.546 | 0.749 |
-| rf_150_depth14_leaf5 | 0.797 | 0.392 | 0.560 | 0.750 |
-| rf_200_depthNone_leaf1 | 0.851 | 0.340 | 0.328 | 0.702 |
+| run | accuracy | f1 |
+|---|---|---|
+| rf_10_depth2 | 0.754 | 0.577 |
+| rf_50_depth4 | 0.793 | 0.684 |
+| rf_100_depth6 | 0.788 | 0.689 |
+| rf_200_depthNone | 0.816 | 0.752 |
 
-The last model has the highest accuracy but the lowest F1 and recall. It predicts `no` most of the time, and because most clients are `no` the accuracy looks good. Same thing as in SIS 2, accuracy alone is not enough here, so i choose the model by F1. F1 is lower than in SIS 2 because there I used `duration`.
+The first model is too simple (only depth 2), so it misses a lot of survivors. Deeper trees work better here. The best one is rf_200_depthNone, so it is the registered one.
 
 ---
 ## Setup
@@ -96,24 +98,18 @@ If the API started before the model was registered, press "Reload model" in Stre
 ## Endpoints
 - GET / - returns a message that API is running
 - GET /model-info - shows which model version is loaded
-- POST /predict - takes client info, returns `yes`/`no` and probability of yes
+- POST /predict - takes passenger info, returns `survived`/`died` and survival probability
 - POST /reload - loads the newest production model after running train.py again
 
 Example for /predict in swagger:
 
     {
-      "age": 65,
-      "job": "retired",
-      "marital": "married",
-      "education": "tertiary",
-      "default": "no",
-      "balance": 8000,
-      "housing": "no",
-      "loan": "no",
-      "campaign": 1,
-      "pdays": 90,
-      "previous": 3,
-      "poutcome": "success"
+      "pclass": 1,
+      "sex": "female",
+      "age": 29,
+      "sibsp": 0,
+      "parch": 0,
+      "fare": 100
     }
 
-Response: `{"prediction": "yes", "probability_yes": 0.95, "model_version": "1"}`
+Response: `{"prediction": "survived", "survival_probability": 0.99, "model_version": "1"}`

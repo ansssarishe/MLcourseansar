@@ -4,7 +4,6 @@ import os
 os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "1")
 os.environ.setdefault("MLFLOW_HTTP_REQUEST_TIMEOUT", "5")
 
-import json
 import joblib
 import pandas as pd
 import mlflow
@@ -13,12 +12,8 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 MLFLOW_URI = os.getenv("MLFLOW_TRACKING_URI", "http://127.0.0.1:5050")
-MODEL_NAME = "bank-subscription-model"
+MODEL_NAME = "titanic-survival-model"
 MODEL_ALIAS = "production"
-
-# columns after get_dummies, saved by train.py
-with open("columns.json") as f:
-    COLUMNS = json.load(f)
 
 
 def load_model():
@@ -45,19 +40,13 @@ app = FastAPI()
 model, model_info = load_model()
 
 
-class Client(BaseModel):
-    age: int
-    job: str
-    marital: str
-    education: str
-    default: str
-    balance: int
-    housing: str
-    loan: str
-    campaign: int
-    pdays: int
-    previous: int
-    poutcome: str
+class Passenger(BaseModel):
+    pclass: int
+    sex: str
+    age: float
+    sibsp: int
+    parch: int
+    fare: float
 
 
 @app.get("/")
@@ -71,17 +60,21 @@ def get_model_info():
 
 
 @app.post("/predict")
-def predict(c: Client):
-    # same encoding as in train.py, then add missing columns with 0
-    df = pd.DataFrame([c.model_dump()])
-    df = pd.get_dummies(df, dtype=int)
-    df = df.reindex(columns=COLUMNS, fill_value=0)
-
-    pred = int(model.predict(df)[0])
-    prob = float(model.predict_proba(df)[0][1])
+def predict(p: Passenger):
+    # same columns and same sex encoding as in train.py
+    x = pd.DataFrame([{
+        "Pclass": p.pclass,
+        "Sex": 1 if p.sex == "female" else 0,
+        "Age": p.age,
+        "SibSp": p.sibsp,
+        "Parch": p.parch,
+        "Fare": p.fare,
+    }])
+    pred = int(model.predict(x)[0])
+    prob = float(model.predict_proba(x)[0][1])
     return {
-        "prediction": "yes" if pred == 1 else "no",
-        "probability_yes": round(prob, 3),
+        "prediction": "survived" if pred == 1 else "died",
+        "survival_probability": round(prob, 3),
         "model_version": model_info["version"],
     }
 

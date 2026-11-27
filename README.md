@@ -16,4 +16,4 @@ Then open http://localhost:8000/docs
 - GET / returns a message confirming the API is running
 - POST /predict takes the 4 iris measurements and returns the predicted species
 ## SIS-3
-Continuation of this task (MLflow + Streamlit, bank marketing dataset) is in the [sis3](sis3) folder.
+Continuation of this task (MLflow + Streamlit, titanic dataset) is in the [sis3](sis3) folder.
