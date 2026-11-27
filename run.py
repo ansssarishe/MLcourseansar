@@ -8,7 +8,14 @@ import webbrowser
 # starts mlflow, trains the model (only first time), then api and streamlit
 # stop everything with ctrl+c
 
-python = sys.executable
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+
+# use the venv of this project, even if another venv is activated
+if os.path.exists("venv/bin/python"):
+    python = "venv/bin/python"
+else:
+    python = sys.executable
+
 first_time = not os.path.exists("mlflow_data/mlflow.db")
 os.makedirs("mlflow_data", exist_ok=True)
 
@@ -27,6 +34,11 @@ while True:
         urllib.request.urlopen("http://127.0.0.1:5050/health")
         break
     except Exception:
+        if processes[0].poll() is not None:
+            print("mlflow did not start. install the libraries first:")
+            print("    python3 -m venv venv")
+            print("    venv/bin/pip install -r requirements.txt")
+            sys.exit(1)
         time.sleep(1)
 
 if first_time:
