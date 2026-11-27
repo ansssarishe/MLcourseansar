@@ -16,8 +16,13 @@ train.py trains 4 random forests, logs params, metrics and models to MLflow and 
     source venv/bin/activate
     pip install -r requirements.txt
 
+## Run everything at once
+    python run.py
+
+Ctrl+C stops everything.
+
 ## Run locally
-Each in its own terminal:
+Or each in its own terminal:
 
     mlflow server --host 127.0.0.1 --port 5050 --backend-store-uri sqlite:///mlflow_data/mlflow.db --artifacts-destination mlflow_data/artifacts
     python train.py
